@@ -9,6 +9,8 @@ export function shortlist(cards,fields,visualHits=[],limit=48){
  for(const h of visualHits.filter(h=>Number.isFinite(h.legacy)).sort((a,b)=>b.legacy-a.legacy).slice(0,8))add(byId.get(h.id));
  for(const h of visualHits.slice(0,20)){if(rows.size>=20)break;add(byId.get(h.id));}
  for(const t of text.filter(x=>x.numMatch&&x.nameScore>=.78).slice(0,16))add(t.card);
+ // A readable name is a strong retrieval signal. Do not spend most slots on unrelated cards sharing a number.
+ for(const t of text.filter(x=>x.nameScore>=.98))add(t.card);
  for(const t of text.filter(x=>x.numMatch).slice(0,12))add(t.card);
  for(const t of text.filter(x=>x.nameScore>=.78).slice(0,16))add(t.card);
  for(const t of text)add(t.card);
@@ -41,6 +43,6 @@ export function decideEdition(items,fields,{catalogueComplete=true,unseenRivals=
 }
 // Check plausible omitted siblings, including missing images, rather than mistaking a
 // truncated shortlist for an unambiguous exact edition. Compare collector numbers as strings.
-export function omittedRivals(cards,items,fields){if(!items.length)return false;const a=items.slice().sort((x,y)=>editionScore(y)-editionScore(x))[0];const checked=new Set(items.filter(x=>visualEvidence(x)>=0||x.card.id===a.card.id).map(x=>x.card.id));return cards.some(c=>{if(checked.has(c.id)||norm(c.name)!==norm(a.card.name))return false;if(fields.number?.[0]&&numberNorm(c.localId)!==numberNorm(fields.number[0]))return false;if(fields.number?.[1]&&c.set?.cardCount?.official!=null&&numberNorm(c.set.cardCount.official)!==numberNorm(fields.number[1]))return false;return true;});}
+export function omittedRivals(cards,items,fields){if(!items.length)return false;const a=items.slice().sort((x,y)=>editionScore(y)-editionScore(x))[0];const checked=new Set(items.filter(x=>visualEvidence(x)>=0||x.card.id===a.card.id).map(x=>x.card.id));return cards.some(c=>{if(checked.has(c.id)||norm(c.name)!==norm(a.card.name))return false;if(fields.number?.[0]&&numberNorm(c.localId)!==numberNorm(fields.number[0]))return false;if(fields.number?.[1]&&c.set?.cardCount?.official!=null&&numberNorm(c.set.cardCount.official)!==numberNorm(fields.number[1]))return false;if(fields.hp&&c.hp!=null&&Number(c.hp)!==Number(fields.hp))return false;return true;});}
 
 export function imageOnlyCandidate(cards,hits,indexIds){const imageCards=cards.filter(c=>typeof c.image==='string'&&c.image.startsWith('https://assets.tcgdex.net/'));if(imageCards.length<1000||!(indexIds instanceof Set)||imageCards.filter(c=>indexIds.has(c.id)).length/imageCards.length<.98)return null;const top=hits.filter(h=>Number.isFinite(h.neural)).sort((a,b)=>b.neural-a.neural);return top.length>=2&&top[0].neural>=.94&&top[0].neural-top[1].neural>=.075?top[0].id:null;}
