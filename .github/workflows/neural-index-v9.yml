@@ -1,0 +1,54 @@
+name: Build CardDex V9 neural index
+on:
+  workflow_dispatch:
+    inputs:
+      rights_confirmed:
+        description: 'I verified rights to use the source images and derived embeddings for this app'
+        type: boolean
+        required: true
+        default: false
+      language:
+        type: choice
+        options: [en, ja]
+        default: en
+      limit:
+        description: 'Maximum cards (0 = all; may require several hours)'
+        default: '500'
+      train_sample:
+        description: 'Distinct cards for augmentation-based metric training (0 = disabled)'
+        default: '400'
+permissions:
+  contents: read
+jobs:
+  build:
+    if: inputs.rights_confirmed == true
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install Pillow numpy playwright
+      - run: python -m playwright install --with-deps chromium
+      - name: Fetch authorized reference images
+        env:
+          LANGUAGE: ${{ inputs.language }}
+          LIMIT: ${{ inputs.limit }}
+        run: python tools/import_catalogue.py --rights-confirmed --language "$LANGUAGE" --limit "$LIMIT" --directory private-reference
+      - name: Build neural candidate and validate optional metric
+        env:
+          LANGUAGE: ${{ inputs.language }}
+          TRAIN_SAMPLE: ${{ inputs.train_sample }}
+        run: python tools/build_neural_index.py --rights-confirmed --language "$LANGUAGE" --manifest "private-reference/manifest-$LANGUAGE.json" --out candidate/vision-index --train-sample "$TRAIN_SAMPLE"
+      - name: Build supplementary visual candidate
+        env:
+          LANGUAGE: ${{ inputs.language }}
+        run: python tools/build_reference.py --manifest "private-reference/manifest-$LANGUAGE.json" --base www/assets/reference-index.json --out candidate/reference-index.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: carddex-v9-vision-candidate-${{ inputs.language }}
+          path: |
+            candidate/
+            private-reference/failed-*.json
+          retention-days: 7
