@@ -1,0 +1,4 @@
+chatterbox-tts==0.1.4
+soundfile
+scipy
+huggingface_hub

@@ -1,0 +1,7 @@
+import {fingerprint,flip} from './geometry.js';
+import {cosine,similarity,numberNorm} from './core.js';
+let pending;
+export async function knownIndex(){if(!pending)pending=fetch(new URL('../assets/known-cards.json',import.meta.url)).then(r=>r.ok?r.json():null).then(m=>m?.version===1&&Array.isArray(m.entries)?m.entries.map(e=>({...e,v:Float32Array.from(atob(e.vector),c=>{const n=c.charCodeAt(0);return (n>127?n-256:n)/63;})})):[]).catch(()=>[]);return pending;}
+export function knownMatches(frame,entries){if(!entries.length)return [];const a=fingerprint(frame),b=fingerprint(flip(frame));return entries.map(e=>{const x=cosine(a,e.v)??-1,y=cosine(b,e.v)??-1;return {card:e.card,score:Math.max(x,y),flipped:y>x};}).sort((x,y)=>y.score-x.score);}
+// These are a small set of photographed examples, never live catalogue/price confirmation.
+export function knownMatch(hits,fields={}){const h=hits[0];if(!h)return null;const margin=h.score-(hits[1]?.score??-1);const c=h.card;const name=[fields.name,...(fields.names||[])].some(n=>similarity(n,c.name)>=.8);const number=!!fields.number?.[0]&&numberNorm(fields.number[0])===numberNorm(c.localId);const hp=!!fields.hp&&Number(fields.hp)===c.hp;if(fields.hp&&!hp||fields.number?.[0]&&!number)return null;if(h.score>=.82&&margin>=.14&&((name&&(number||hp))||(number&&hp)))return h;if(h.score>=.91&&margin>=.12&&(name||number))return h;if(h.score>=.96&&margin>=.15)return h;return null;}

@@ -1,0 +1,14 @@
+import {spawn} from 'node:child_process';
+import {existsSync} from 'node:fs';
+import {join} from 'node:path';
+import {fileURLToPath} from 'node:url';
+const root=fileURLToPath(new URL('../voice/',import.meta.url));
+const configs={en:{engine:'xtts',venv:'.venv-xtts',model:'xtts-v2',port:8787,files:['config.json','model.pth','vocab.json','speakers_xtts.pth']},sv:{engine:'chatterbox',venv:'.venv-sv',model:'chatterbox',port:8788,files:['ve.pt','t3_23lang.safetensors','s3gen.pt','mtl_tokenizer.json']}};
+const children=new Map(),pending=new Map();
+const delay=ms=>new Promise(r=>setTimeout(r,ms));
+export function voiceReadiness(language,base=root,platform=process.platform){const c=configs[language];if(!c)return {ready:false,missing:['language']};const python=join(base,c.venv,...(platform==='win32'?['Scripts','python.exe']:['bin','python']));const missing=[];if(!existsSync(python))missing.push(c.venv);for(const file of c.files)if(!existsSync(join(base,'models',c.model,file)))missing.push(c.model+'/'+file);const refs=['classic','rotom','kalos'].filter(p=>existsSync(join(base,'refs',language,p+'_ref.wav')));if(!refs.length)missing.push('refs/'+language+'/*_ref.wav');return {ready:!missing.length,missing,python,refs,...c};}
+async function healthy(c){try{const r=await fetch(`http://127.0.0.1:${c.port}/health`,{signal:AbortSignal.timeout(600)});if(!r.ok)return false;const j=await r.json();return j.engine===c.engine&&Array.isArray(j.languages)&&j.languages.includes(c.engine==='xtts'?'en':'sv');}catch{return false;}}
+async function start(language){const c=voiceReadiness(language);if(await healthy(c))return true;if(!c.ready){console.warn(`[CardDex voice ${language}] Owner setup incomplete: ${c.missing.join(', ')}`);return false;}if(!children.has(language)){const child=spawn(c.python,[join(root,'serve.py'),'--engine',c.engine,'--port',String(c.port)],{cwd:root,stdio:['ignore','inherit','inherit'],windowsHide:true});children.set(language,child);const remove=()=>{if(children.get(language)===child)children.delete(language);};child.once('exit',remove);child.once('error',e=>{console.warn('[CardDex voice]',e.message);remove();});}for(let i=0;i<60;i++){if(await healthy(c))return true;if(!children.has(language))break;await delay(200);}return false;}
+export function ensureVoice(language){if(!configs[language])return Promise.resolve(false);if(!pending.has(language)){const p=start(language).finally(()=>pending.delete(language));pending.set(language,p);}return pending.get(language);}
+export function startPreparedVoices(){for(const language of Object.keys(configs)){if(voiceReadiness(language).ready)void ensureVoice(language);else console.log(`[CardDex voice ${language}] Not installed; app works without narration. See owner setup.`);}}
+export function stopPreparedVoices(){for(const child of children.values())child.kill();children.clear();}

@@ -1,0 +1,30 @@
+{
+  "name": "carddex-studio",
+  "version": "7.0.0-beta.1",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node tools/serve.mjs",
+    "test": "node --test tests/*.test.js",
+    "android:init": "cap add android",
+    "ios:init": "cap add ios",
+    "sync": "npm run native:prepare && cap sync",
+    "android": "cap open android",
+    "ios": "cap open ios",
+    "native:prepare": "esbuild tools/native-entry.js --bundle --format=esm --platform=browser --outfile=www/js/native-bridge.generated.js"
+  },
+  "dependencies": {
+    "@capacitor/core": "^8.0.0",
+    "@capacitor/android": "^8.0.0",
+    "@capacitor/ios": "^8.0.0",
+    "@capacitor/camera": "^8.0.0"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^8.0.0",
+    "@capacitor/assets": "^3.0.5",
+    "esbuild": "^0.25.0"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}

@@ -1,0 +1,38 @@
+"""Offline integration: real DOM, geometry, video captureStream and state transitions.
+OCR, reference-image similarity, external network and IndexedDB are test doubles.
+Not a live camera or accuracy test. Requires Playwright Chromium.
+"""
+from pathlib import Path
+from playwright.sync_api import sync_playwright
+import base64,re,json,os,io
+from PIL import Image,ImageDraw
+root=Path(__file__).resolve().parents[1]/'www'; cache={}
+def module(path):
+    if path in cache:return cache[path]
+    source=path.read_text()
+    if path.name=='vision.js':
+        source=source.replace('export async function readCard(', 'async function actualReadCard(').replace('export async function visualRank(', 'async function actualVisualRank(')
+        source+='\nexport async function readCard(source,signal,progress){progress("Reading card fields…",30);await new Promise(r=>setTimeout(r,700));if(signal.aborted)throw Error("cancel");return {name:"Tauros",names:["Tauros"],hp:130,number:["77","103"],raw:{fixture:true}};}\nexport async function visualRank(source,items,{onProgress}){onProgress("Comparing reference images…",80);return {items:items.map(x=>({...x,visual:window.fixtureAmbiguous?.2:.92})),visualUsed:true,neuralUsed:false};}'
+    if path.name=='reports.js':
+        source=source.replace('export const listReports=()=>tx(\'readonly\',s=>s.getAll());export const saveReport=r=>tx(\'readwrite\',s=>s.put(r));export const deleteReports=()=>tx(\'readwrite\',s=>s.clear());', 'window.fixtureReports=[];export const listReports=async()=>window.fixtureReports;export const saveReport=async r=>{window.fixtureReports.push(r)};export const deleteReports=async()=>{window.fixtureReports=[]};')
+        source=source.replace('crypto.randomUUID()', '"11111111-2222-4333-8444-555555555555"')
+    source=re.sub(r"(from\s*['\"])(\./[^'\"]+)(['\"])",lambda m:m[1]+module(path.parent/m[2])+m[3],source)
+    source=re.sub(r"new URL\('\.\./assets/([^']+)',import\.meta\.url\)",lambda m:repr('https://fixture.invalid/assets/'+m[1]),source)
+    cache[path]='data:text/javascript;base64,'+base64.b64encode(source.encode()).decode();return cache[path]
+html=(root/'index.html').read_text();html=re.sub(r'<script[^>]*>.*?</script>','',html,flags=re.S);html=re.sub(r'<link[^>]*>','',html);html=html.replace('</head>','<style>'+(root/'style.css').read_text()+'</style></head>')
+card={'id':'fixture-77','name':'Tauros','localId':'77','hp':130,'types':['Colorless'],'set':{'name':'Fixture set','cardCount':{'official':103}},'description':'Fixture species entry.','rarity':'Common','pricing':{'cardmarket':{'trend':2.5,'updated':'2026-01-01'}},'attacks':[{'name':'Raging Horns','damage':'50+'}],'variants':{'normal':True}}
+# synthetic non-card geometry fixture: neutral background, high contrast portrait rectangle
+im=Image.new('RGB',(800,1000),'#1c2430');d=ImageDraw.Draw(im);d.rounded_rectangle((183,155,617,762),radius=12,fill='#dedbd0');d.rectangle((200,205,600,490),fill='#9ab3a4');d.ellipse((300,255,490,430),fill='#af684a');d.text((220,177),'TAUROS 130 HP',fill='black');d.text((220,530),'Raging Horns',fill='black');d.text((220,730),'077/103',fill='black');buf=io.BytesIO();im.save(buf,format='PNG');data='data:image/png;base64,'+base64.b64encode(buf.getvalue()).decode()
+with sync_playwright() as p:
+ b=p.chromium.launch(executable_path=os.environ.get('CHROMIUM','/usr/bin/chromium'),args=['--no-sandbox']);page=b.new_page(viewport={'width':393,'height':852},is_mobile=True,has_touch=True);errors=[];page.on('pageerror',lambda e:errors.append(str(e)));page.set_content(html)
+ page.evaluate('''async ({card,data})=>{const storage=new Map();Object.defineProperty(window,'localStorage',{value:{getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,v)}});window.fetch=async input=>{const u=String(input);let data;if(u.endsWith('/cards'))data=[{id:card.id,name:card.name,localId:card.localId}];else if(u.endsWith('/sets'))data=[];else if(u.includes('/cards/'))data=card;else if(u.includes('frankfurter'))data={rates:{SEK:11}};else if(u.includes('reference-index'))data={version:1,entries:[]};else throw Error('offline test: '+u);return new Response(JSON.stringify(data),{headers:{'Content-Type':'application/json'}});};const img=new Image();img.src=data;await img.decode();const canvas=document.createElement('canvas');canvas.width=800;canvas.height=1000;const ctx=canvas.getContext('2d');ctx.drawImage(img,0,0);window.fixtureStream=null;Object.defineProperty(navigator,'mediaDevices',{value:{getUserMedia:async()=>{window.fixtureStream=canvas.captureStream(10);const t=window.fixtureStream.getVideoTracks()[0];t.getCapabilities=()=>({});let n=0;const timer=setInterval(()=>{if(t.readyState==='ended'){clearInterval(timer);return;}ctx.drawImage(img,0,0);n++;},70);return window.fixtureStream;}}});}''',{'card':card,'data':data})
+ page.evaluate('async url=>{await import(url)}',module(root/'js/app.js'))
+ page.locator('#homeScan').click();page.locator('#video').wait_for();page.wait_for_function("document.querySelector('#video').readyState>=2");page.screenshot(path='/tmp/carddex-v5-camera.png');page.wait_for_function("document.body.dataset.screen==='analysis'",timeout=10000);assert page.evaluate("fixtureStream.getTracks().every(t=>t.readyState==='ended')");page.screenshot(path='/tmp/carddex-v6-analysis.png');page.wait_for_function("document.body.dataset.screen==='result'",timeout=10000);assert page.locator('#cardName').inner_text()=='Tauros';assert page.evaluate("fixtureStream.getTracks().every(t=>t.readyState==='ended')")
+ page.locator('#resultReport').click();assert page.locator('#reportDialog').is_visible();assert page.locator('#reportPreview').get_attribute('src').startswith('data:image/jpeg');page.locator('#correctCard').select_option('0');page.locator('#reportConsent').check();page.locator('#reportForm button[type=submit]').click();page.wait_for_function('fixtureReports.length===1');assert page.evaluate('fixtureReports[0].correct.id')=='fixture-77';assert page.evaluate('fixtureReports[0].consent') is True;page.locator('#reportDialog').wait_for(state='hidden')
+ page.evaluate('window.fixtureAmbiguous=true');page.locator('#resultAgain').click();
+ try:page.wait_for_function("document.body.dataset.screen==='analysis'",timeout=10000)
+ except Exception:
+  print('DEBUG',page.evaluate("({screen:document.body.dataset.screen, mode:document.querySelector('#modeLabel').textContent,status:document.querySelector('#statusText').textContent,video:document.querySelector('#video').readyState,track:window.fixtureStream?.getTracks().map(t=>t.readyState)})"),errors);page.screenshot(path='/tmp/v6-fail.png');raise
+ page.locator('#retryScan').wait_for(timeout=10000);assert not page.locator('#result').is_visible();assert page.locator('#report').is_visible();assert page.locator('#retrySaved').is_visible();assert page.locator('#photoCanvas').is_visible();assert page.evaluate("fixtureStream.getTracks().every(t=>t.readyState==='ended')");page.evaluate('window.fixtureAmbiguous=false');page.locator('#retrySaved').click();page.wait_for_function("document.body.dataset.screen==='result'",timeout=10000);assert page.locator('#cardName').inner_text()=='Tauros';page.locator('#homeButton').click();assert page.locator('#home').is_visible();assert page.evaluate("fixtureStream.getTracks().every(t=>t.readyState==='ended')")
+ assert not errors,errors;b.close()
+ print('Offline flow passed: video auto-trigger, real card geometry, analysis, fixture confirmation, camera stops BEFORE analysis completes, correction consent and save, uncertain result keeps photo, retry saved image with camera off, navigation stops camera.')

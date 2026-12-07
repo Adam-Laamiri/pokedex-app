@@ -1,0 +1,12 @@
+{
+  "dataset": "synthetic only, not real card photographs",
+  "train_count": 1500,
+  "held_out_count": 300,
+  "epochs": 24,
+  "mean_absolute_normalized_coordinate_error": 0.03,
+  "header_iou": 0.7436,
+  "collector_iou": 0.3971,
+  "footer_side_accuracy": 0.9967,
+  "mean_box_baseline_header_iou": 0.5008,
+  "mean_box_baseline_collector_iou": 0.1386
+}

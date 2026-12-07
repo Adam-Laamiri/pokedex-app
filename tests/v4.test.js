@@ -1,0 +1,14 @@
+import test from 'node:test';import assert from 'node:assert/strict';
+import {automaticMatch,closeQuad} from '../www/js/decision.js';import {narrationFor,norm} from '../www/js/core.js';import {validate,handler} from '../netlify/functions/report.mjs';import {handler as tts} from '../netlify/functions/tts.mjs';import {auth} from '../netlify/functions/_shared.mjs';
+const fields={name:'Tauros',number:['77','103'],hp:130};const hit={card:{id:'test-77',hp:130},nameScore:1,numMatch:true,totalMatch:true,hpMatch:true,visual:.83,score:15};
+test('strong independent signals allow a single printing',()=>assert.equal(automaticMatch([hit],fields),hit));
+test('ambiguous identical printings abstain even with high score',()=>assert.equal(automaticMatch([hit,{...hit,card:{...hit.card,id:'other'},visual:.99}],fields),null));
+test('strong visual plus exact name, number and HP tolerates missing denominator',()=>assert.equal(automaticMatch([hit],{...fields,number:['77']}),hit));
+test('OCR alone never automatically locks',()=>assert.equal(automaticMatch([{...hit,visual:null}],fields),null));
+test('wrong HP or number prevents lock',()=>{assert.equal(automaticMatch([{...hit,hpMatch:false}],fields),null);assert.equal(automaticMatch([{...hit,numMatch:false}],fields),null);});
+test('strong visual plus exact name and full number tolerates missing HP',()=>assert.equal(automaticMatch([hit],{...fields,hp:null}),hit));
+test('two observations are stable only when close',()=>{const p={points:[{x:10,y:10},{x:30,y:10},{x:30,y:40},{x:10,y:40}]};assert.equal(closeQuad(p,p,100,100),true);assert.equal(closeQuad(p,{points:p.points.map(q=>({x:q.x+10,y:q.y}))},100,100),false);});
+test('Japanese name normalization preserves letters',()=>assert.equal(norm('コイキング'),'コイキング'));
+ test('Swedish narration, variable attack damage, no invented price',()=>{const text=narrationFor({name:'Pawmi',hp:60,rarity:'Common',attacks:[{name:'Quick Attack',damage:'10+'}]},'','sv');assert.match(text,/60 hälsopoäng/);assert.match(text,/10\+ skadepoäng/);assert.match(text,/Marknadsvärde saknas/);assert.match(narrationFor({name:'Pawmi'},'','en',18.5),/19 Swedish kronor/);});
+test('report validation rejects missing required fields or fake photo',()=>{assert.equal(validate({}),false);assert.equal(validate({id:'invalid',image:'data:image/jpeg;base64,abc'}),false);});
+test('server endpoints reject unauthenticated calls before external requests',async()=>{assert.equal((await handler({httpMethod:'POST',headers:{},body:'{}'})).statusCode,401);assert.equal((await tts({httpMethod:'POST',headers:{},body:'{}'})).statusCode,401);assert.equal((await handler({httpMethod:'GET',headers:{}})).statusCode,405);});

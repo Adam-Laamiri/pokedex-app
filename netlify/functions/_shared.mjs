@@ -1,0 +1,5 @@
+import {timingSafeEqual} from 'node:crypto';
+export const response=(statusCode,value)=>({statusCode,headers:{'Content-Type':'application/json','Cache-Control':'no-store'},body:JSON.stringify(value)});
+export function auth(event){const secret=process.env.BETA_ACCESS_TOKEN||'',value=(event.headers.authorization||event.headers.Authorization||'').replace(/^Bearer /,'');const a=Buffer.from(value),b=Buffer.from(secret);if(b.length<20||a.length!==b.length)return false;return timingSafeEqual(a,b);}
+export async function supabase(path,body,prefer){const base=process.env.SUPABASE_URL,key=process.env.SUPABASE_SERVICE_ROLE_KEY;if(!base||!key)throw Error('Storage not configured');const r=await fetch(base.replace(/\/$/,'')+'/rest/v1/'+path,{method:'POST',headers:{apikey:key,Authorization:'Bearer '+key,'Content-Type':'application/json',...(prefer?{Prefer:prefer}:{})},body:JSON.stringify(body),signal:AbortSignal.timeout(10000)});if(!r.ok)throw Error('Database rejected request');return r.status===204?null:await r.json().catch(()=>null);}
+export async function reserve(kind,limit){return await supabase('rpc/reserve_beta_quota',{p_kind:kind,p_limit:limit})===true;}

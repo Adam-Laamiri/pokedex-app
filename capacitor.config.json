@@ -1,0 +1,12 @@
+{
+  "appId": "com.carddexstudio.app",
+  "appName": "CardDex",
+  "webDir": "www",
+  "backgroundColor": "#159bdb",
+  "android": {
+    "allowMixedContent": false
+  },
+  "ios": {
+    "contentInset": "never"
+  }
+}
