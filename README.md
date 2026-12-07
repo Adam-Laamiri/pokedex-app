@@ -1,3 +1,7 @@
+# CardDex — V8 Anime Edition
+
+**Start here: [UPDATE-V8.md](UPDATE-V8.md).** The following V7 reference documentation is retained for existing voice/local-engine setup, but V8 migration, reports, accounts and billing instructions take precedence.
+
 # CardDex — V7 Anime Edition · managed-voice beta
 
 New mobile-first interface based on the approved blue anime mockup: home, continuous camera scanner, holographic identification, card profile, collection, market lookup, database, settings and corrections. Independent anime-inspired trading-card companion; not an official Pokémon product. This package is a **testable beta source project**, not a signed store release. No subscriptions, payment or account are required for the basic PWA. No live external service credentials are included.

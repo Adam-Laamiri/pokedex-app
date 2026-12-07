@@ -1,0 +1,9 @@
+import {response} from './_shared.mjs';
+export const enabled=()=>process.env.CARDDEX_V8_ACCOUNTS==='true';
+export const billingEnabled=()=>enabled()&&process.env.CARDDEX_BILLING==='true'&&!!process.env.STRIPE_SECRET_KEY&&!!process.env.STRIPE_PRICE_ID&&!!process.env.CARDDEX_SITE_URL&&!!process.env.STRIPE_WEBHOOK_SECRET;
+export const cookies=e=>Object.fromEntries((e.headers?.cookie||e.headers?.Cookie||'').split(';').map(s=>s.trim().split(/=(.*)/s).slice(0,2)).filter(x=>x.length===2));
+export function sameOrigin(e){const origin=e.headers?.origin||e.headers?.Origin;if(!origin)return false;try{return new URL(origin).protocol==='https:'&&new URL(origin).host===(e.headers?.host||e.headers?.Host);}catch{return false;}}
+export async function authRequest(path,body,token){const base=process.env.SUPABASE_URL,key=process.env.SUPABASE_ANON_KEY;if(!base||!key)throw Error('Auth not configured');const r=await fetch(base.replace(/\/$/,'')+'/auth/v1/'+path,{method:body?'POST':'GET',headers:{apikey:key,'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},...(body?{body:JSON.stringify(body)}:{}),signal:AbortSignal.timeout(10000)});return {ok:r.ok,data:await r.json().catch(()=>({}))};}
+export async function user(event){const token=cookies(event).cd_access;if(!token)return null;const r=await authRequest('user',null,token);return r.ok&&r.data?.id?{id:r.data.id,email:r.data.email||''}:null;}
+export const cookie=(name,value,maxAge)=>`${name}=${value}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${maxAge}`;
+export function sessionResponse(data,session){const r=response(200,data);return {...r,multiValueHeaders:{'Set-Cookie':session?[cookie('cd_access',session.access_token,Math.min(3600,session.expires_in||3600)),cookie('cd_refresh',session.refresh_token,2592000)]:[cookie('cd_access','',0),cookie('cd_refresh','',0)]}};}

@@ -1,0 +1,2 @@
+import {response,supabase} from './_shared.mjs';
+export async function handler(event){if(event.httpMethod!=='GET')return response(405,{error:'GET only'});if(process.env.CARDDEX_REVIEW_INDEX!=='true')return response(200,{version:1,entries:[]});try{const entries=await supabase('rpc/carddex_review_index',{});return {statusCode:200,headers:{'Content-Type':'application/json','Cache-Control':'public,max-age=120'},body:JSON.stringify({version:1,entries:Array.isArray(entries)?entries:[]})};}catch{return response(503,{error:'Index unavailable'});}}

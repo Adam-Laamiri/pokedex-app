@@ -1,9 +1,12 @@
-# V7 Anime Edition — managed voice beta
+# CardDex V8 — Recognition & Membership (beta)
 
-V7 retains the V6 interface and scanner. It removes the ordinary user voice endpoint setting and always uses the app-owned `/api/tts` for PWA. Local `npm start` automatically launches prepared voice engines. Hosted neural voice requires one-time publisher activation, with three approved profiles, a server-only API key and quota database; ordinary beta users need no link, key or token. Voice audio is reused in memory and on supported secure local cache storage. AudioContext playback is unlocked by user gestures. No system voice fallback, mock speech or real voice sample is distributed. The app can function silently if speech is not yet activated. Provider, model and reference files are not included. See OWNER-VOICE-SETUP.md and TEST-REPORT.md.
+- Preserves V7 mobile design, existing managed voices, catalogue, local collection and Netlify service URLs.
+- Stable burst capture, autofocus where supported, minimum source size, fine-detail blur checks, higher resolution bilinear rectification and saved-frame retry.
+- Separate name/HP OCR, catalogue-backed name cleanup, canonical reference comparison, cautious visual rescue, richer diagnostics.
+- 0.70×–1.20× local speed selection, default 0.85×, saved preferences, pitch-preserving playback and narration pauses.
+- Consent-based correction upload to the same-origin endpoint; owner-reviewed reference exemplars available online after migration and opt-in.
+- Optional authenticated Free 100/week and Plus 100/day quotas, shared server audio cache, global provider budget, owner usage counters.
+- Optional Stripe test-mode checkout, signed subscription webhooks and billing portal. No price selected and no payments enabled by default.
+- Owner-authorized full reference index build workflow; catalogue data not pre-downloaded in this environment.
 
-# V6 Anime Edition — frozen-photo and voice beta
-
-Blue frame replaces red. Frozen capture stops the camera before analysis; uncertainty preserves photo for retry and correction. Improved targeted catalogue queries, OCR cancellation, image matching and confidence gates. Includes nine-card local sample descriptors; unverified local results do not carry prices or collection insertion. Voice picker has exactly three profiles, local zero-shot speech code, optional separate Swedish engine and no OS speech fallback.
-
-Before public release: populate rights-cleared reference index, validate independent real cards and both physical mobile platforms, connect actual voice references/models and audition, verify API coverage and prices, configure authenticated report/voice services, review consent, retention, intellectual property and name clearance, build/sign native apps, satisfy store requirements. This is a source beta, not a signed launch-ready app. No paid account created.
+See UPDATE-V8.md for the upgrade and TEST-REPORT.md for verification scope. Not a fully validated production release.

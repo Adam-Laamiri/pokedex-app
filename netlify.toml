@@ -14,3 +14,23 @@
   to = "/.netlify/functions/tts"
   status = 200
   force = true
+[[redirects]]
+  from = "/api/account"
+  to = "/.netlify/functions/account"
+  status = 200
+  force = true
+[[redirects]]
+  from = "/api/report"
+  to = "/.netlify/functions/report"
+  status = 200
+  force = true
+[[redirects]]
+  from = "/api/review-index"
+  to = "/.netlify/functions/review-index"
+  status = 200
+  force = true
+[[redirects]]
+  from = "/api/billing"
+  to = "/.netlify/functions/billing"
+  status = 200
+  force = true
